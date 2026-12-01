@@ -1,46 +1,84 @@
-# CNN FPGA - Quartus ROM Board Test
+
+# CNN FPGA - DE10-Standard ROM Board Test
 
 ## Target Hardware
 
-- Board: Terasic DE10-Standard
-- FPGA: Cyclone V SX SoC
-- Device: 5CSXFC6D6F31C6
-- Quartus: Prime Lite 25.1std
+| Component | Specification |
+|---|---|
+| Board | Terasic DE10-Standard |
+| FPGA Family | Cyclone V |
+| FPGA Device | 5CSXFC6D6F31C6 |
+| Clock | 50 MHz |
+| Quartus | Prime Lite 25.1std |
 
 ## Current Implementation
 
-The current implementation is a board-level ROM verification interface.
+The current Quartus project implements a ROM board verification interface.
 
-Top-level module:
-- cnn_rom_board_test_top
+Top-level entity:
 
-Module hierarchy:
-- cnn_rom_board_test_top
-- cnn_rom_test_top
-- cnn_rom_bank
-- sync_rom_mif
+- `cnn_rom_board_test_top`
 
-The ROM bank contains 14 initialized memories:
+Supporting modules:
 
-- Conv1 weights, bias and requantization parameters
-- Conv2 weights, bias and requantization parameters
-- Conv3 weights, bias and requantization parameters
-- Fully connected weights and bias
+- `cnn_rom_test_top`
+- `cnn_rom_bank`
+- `sync_rom_mif`
 
-This implementation verifies ROM access through the DE10-Standard switches, push buttons, LEDs and seven-segment displays.
+The board test interface uses:
 
-It is not yet the complete end-to-end CNN inference architecture.
+- 10 slide switches (SW)
+- 4 push buttons (KEY)
+- 10 red LEDs (LEDR)
+- 6 seven-segment displays (HEX0-HEX5)
 
-## Memory Initialization
+### Switch and Button Controls
 
-ROM files are located in:
+| Input | Function |
+|---|---|
+| SW[9:6] | Select ROM |
+| SW[5:0] | Select ROM address |
+| KEY0 | Increment address page |
+| KEY1 | Decrement address page |
+| KEY2 | Reset address page and display mode |
+| KEY3 | Toggle address/data display |
 
-../weights/mif/
+The address page extends the ROM address range beyond the six lower switch bits.
 
+## ROM Architecture
+
+The ROM bank contains 14 initialized memories.
+
+| Select | Memory |
+|---|---|
+| 0 | Conv1 Weights |
+| 1 | Conv1 Bias |
+| 2 | Conv1 Requant Multiplier |
+| 3 | Conv1 Requant Shift |
+| 4 | Conv2 Weights |
+| 5 | Conv2 Bias |
+| 6 | Conv2 Requant Multiplier |
+| 7 | Conv2 Requant Shift |
+| 8 | Conv3 Weights |
+| 9 | Conv3 Bias |
+| 10 | Conv3 Requant Multiplier |
+| 11 | Conv3 Requant Shift |
+| 12 | FC Weights |
+| 13 | FC Bias |
+
+Total:
 - 14 MIF files
 - 5,143 memory words
 
-Generate MIF files:
+## Memory Initialization
+
+MIF files are located in:
+
+```text
+../weights/mif/
+```
+
+Generate MIF files from the repository root:
 
 ```powershell
 python .\verilog\fpga\quartus\prepare_quartus_mif.py
@@ -59,41 +97,38 @@ QUARTUS MIF VERIFICATION PASS
 ALL 5143 WORDS EXACT MATCH
 ```
 
-## Board Configuration
-
-The Quartus project uses the DE10-Standard pin assignments.
-
-| Configuration | Count |
-|---|---:|
-| Physical pin assignments | 67 |
-| I/O standards | 67 |
-| Output drive settings | 52 |
-| Output slew settings | 52 |
-| MIF files | 14 |
-
-Output electrical configuration:
-- Drive strength: 4 mA
-- Slew rate: 0
-
-Clock configuration:
-- Input: CLOCK_50
-- Pin: PIN_AF14
-- Frequency: 50 MHz
-- Period: 20 ns
-
 ## Quartus Project
 
 Project files:
 
-- cnn_fpga.qpf
-- cnn_fpga.qsf
-- cnn_fpga.sdc
+- `cnn_fpga.qpf`
+- `cnn_fpga.qsf`
+- `cnn_fpga.sdc`
 
-Open cnn_fpga.qpf using Quartus Prime 25.1.
+Top-level entity:
+
+```text
+cnn_rom_board_test_top
+```
+
+Open `cnn_fpga.qpf` using Quartus Prime Lite 25.1.
+
+## Pin Assignment
+
+The current project contains:
+
+- 67 physical pin assignments
+- 67 I/O standard assignments
+- 52 output drive-strength assignments
+- 52 output slew-rate assignments
+
+No duplicate physical pin assignments were detected.
+
+The physical pin mapping targets the Terasic DE10-Standard board.
 
 ## Full Compilation
 
-Run from repository root:
+Run from the repository root:
 
 ```powershell
 $Q = 'D:\altera_lite\25.1std\quartus'
@@ -102,49 +137,91 @@ Push-Location .\verilog\fpga\quartus
 
 & "$Q\bin64\quartus_sh.exe" --flow compile cnn_fpga
 
-$compileResult = $LASTEXITCODE
+$result = $LASTEXITCODE
 
 Pop-Location
 
-if ($compileResult -eq 0) {
+if ($result -eq 0) {
     Write-Output "QUARTUS FULL COMPILATION PASS"
 } else {
     Write-Output "QUARTUS FULL COMPILATION FAILED"
 }
 ```
 
-## Validation Status
+## Programming File
 
-- Device recognition: PASS
-- ROM generation: PASS
-- ROM verification: PASS
-- RTL compilation: PASS
-- Quartus Fitter: PASS
-- Timing Analyzer: PASS
-- Setup and hold constraints: PASS
-- Full compilation: PASS
-- SOF generation: PASS
-- Physical FPGA programming: Pending
-- Physical ROM verification: Pending
-- End-to-end CNN inference: Pending
+The generated FPGA programming file is:
 
-The latest full compilation completed with 0 errors and 1 warning.
+```text
+output_files/cnn_fpga.sof
+```
 
-The Timing Analyzer reported:
-- CLOCK_50 internal setup analysis: PASS
-- CLOCK_50 internal hold analysis: PASS
-- 0 errors
-- 0 warnings
+Program the FPGA using:
 
-## Known Limitations
+1. Connect the DE10-Standard board.
+2. Open Quartus Programmer.
+3. Select the appropriate USB-Blaster hardware.
+4. Add `cnn_fpga.sof`.
+5. Select the FPGA device.
+6. Start programming.
 
-1. The current top-level implements ROM access testing only.
-2. Physical FPGA programming and board validation are pending.
-3. Full CNN inference integration is not yet implemented.
-4. The current timing constraints do not characterize external I/O timing.
+Physical board testing must be performed separately.
+
+## Current Validation Status
+
+| Validation | Status |
+|---|---|
+| Device Recognition | PASS |
+| ROM Generation | PASS |
+| ROM Verification | PASS |
+| RTL Compilation | PASS |
+| Quartus Fitter | PASS |
+| Pin Assignment Count | PASS |
+| Duplicate Pin Check | PASS |
+| I/O Standard Assignment | PASS |
+| Output Electrical Configuration | PASS |
+| Timing Analyzer | PASS* |
+| SOF Generation | PASS |
+| Physical FPGA Testing | PENDING |
+| Full CNN Inference | PENDING |
+
+*Timing analysis has positive reported slack for the analyzed clock paths. Complete external I/O timing validation remains necessary.
+
+## Implementation Limitations
+
+The current implementation is a ROM board test interface.
+
+It verifies access to the initialized model parameters through physical board inputs and outputs.
+
+It is not yet a complete CNN inference implementation.
+
+The convolution, pooling, GAP, and fully connected engines have not yet been integrated into a single end-to-end FPGA inference system.
+
+Successful Quartus compilation and SOF generation do not establish that the complete CNN inference architecture is operational.
+
+## Next Development Stages
+
+1. Program the DE10-Standard FPGA.
+2. Verify ROM selection and address control.
+3. Verify ROM data against the original MIF files.
+4. Integrate CNN processing modules.
+5. Validate intermediate outputs against golden reference data.
+6. Implement and validate end-to-end CNN inference.
 
 ## Repository Policy
 
-Keep RTL source files, MIF files, Quartus project configuration and reproducible scripts under version control.
+Keep the following files under version control:
 
-Do not commit Quartus temporary databases or generated compilation directories.
+- Verilog RTL source files
+- Testbenches
+- MIF initialization files
+- Quartus project files
+- Pin assignments and timing constraints
+- Reproducible generation and verification scripts
+
+Do not commit temporary Quartus directories:
+
+- `db/`
+- `incremental_db/`
+
+The generated `.sof` file does not need to be committed with every source change. It can be distributed through GitHub Releases when necessary.
