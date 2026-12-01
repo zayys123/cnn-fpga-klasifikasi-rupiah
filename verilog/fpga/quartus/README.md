@@ -1,50 +1,46 @@
-﻿# CNN FPGA - Quartus ROM Test Project
+# CNN FPGA - Quartus ROM Board Test
 
 ## Target Hardware
 
 - Board: Terasic DE10-Standard
 - FPGA: Cyclone V SX SoC
 - Device: 5CSXFC6D6F31C6
-- FPGA Family: Cyclone V
 - Quartus: Prime Lite 25.1std
 
 ## Current Implementation
 
-The current Quartus project implements a ROM verification interface.
+The current implementation is a board-level ROM verification interface.
 
 Top-level module:
+- cnn_rom_board_test_top
 
+Module hierarchy:
+- cnn_rom_board_test_top
 - cnn_rom_test_top
-
-Supporting modules:
-
 - cnn_rom_bank
 - sync_rom_mif
 
-The ROM bank contains 14 initialized memories for:
+The ROM bank contains 14 initialized memories:
 
 - Conv1 weights, bias and requantization parameters
 - Conv2 weights, bias and requantization parameters
 - Conv3 weights, bias and requantization parameters
 - Fully connected weights and bias
 
-IMPORTANT:
-This top-level is currently a ROM access test interface.
+This implementation verifies ROM access through the DE10-Standard switches, push buttons, LEDs and seven-segment displays.
+
 It is not yet the complete end-to-end CNN inference architecture.
 
 ## Memory Initialization
 
-ROM initialization files are located in:
+ROM files are located in:
 
 ../weights/mif/
 
-Total:
 - 14 MIF files
 - 5,143 memory words
 
 Generate MIF files:
-
-From repository root:
 
 ```powershell
 python .\verilog\fpga\quartus\prepare_quartus_mif.py
@@ -58,8 +54,32 @@ python .\verilog\fpga\quartus\verify_quartus_mif.py
 
 Expected result:
 
+```text
 QUARTUS MIF VERIFICATION PASS
 ALL 5143 WORDS EXACT MATCH
+```
+
+## Board Configuration
+
+The Quartus project uses the DE10-Standard pin assignments.
+
+| Configuration | Count |
+|---|---:|
+| Physical pin assignments | 67 |
+| I/O standards | 67 |
+| Output drive settings | 52 |
+| Output slew settings | 52 |
+| MIF files | 14 |
+
+Output electrical configuration:
+- Drive strength: 4 mA
+- Slew rate: 0
+
+Clock configuration:
+- Input: CLOCK_50
+- Pin: PIN_AF14
+- Frequency: 50 MHz
+- Period: 20 ns
 
 ## Quartus Project
 
@@ -69,7 +89,7 @@ Project files:
 - cnn_fpga.qsf
 - cnn_fpga.sdc
 
-Open cnn_fpga.qpf using Quartus Prime.
+Open cnn_fpga.qpf using Quartus Prime 25.1.
 
 ## Full Compilation
 
@@ -93,35 +113,38 @@ if ($compileResult -eq 0) {
 }
 ```
 
-This runs the Quartus compilation flow.
-It does not program the physical FPGA board.
-
-## Current Validation Status
+## Validation Status
 
 - Device recognition: PASS
 - ROM generation: PASS
 - ROM verification: PASS
 - RTL compilation: PASS
 - Quartus Fitter: PASS
-- Timing Analyzer: Successful, but design is not fully constrained.
+- Timing Analyzer: PASS
+- Setup and hold constraints: PASS
+- Full compilation: PASS
+- SOF generation: PASS
+- Physical FPGA programming: Pending
+- Physical ROM verification: Pending
+- End-to-end CNN inference: Pending
+
+The latest full compilation completed with 0 errors and 1 warning.
+
+The Timing Analyzer reported:
+- CLOCK_50 internal setup analysis: PASS
+- CLOCK_50 internal hold analysis: PASS
+- 0 errors
+- 0 warnings
 
 ## Known Limitations
 
-1. Clock input is assigned to PIN_AF14.
-2. The clock is constrained to 50 MHz.
-3. Remaining 48 top-level I/O pins have not been assigned.
-4. Complete board-level pin mapping is pending.
-5. Input/output timing constraints are not yet complete.
-6. Physical FPGA programming has not been performed.
-7. Full CNN inference integration is still pending.
-
-Complete physical pin assignments and timing constraints
-before treating the design as ready for hardware validation.
+1. The current top-level implements ROM access testing only.
+2. Physical FPGA programming and board validation are pending.
+3. Full CNN inference integration is not yet implemented.
+4. The current timing constraints do not characterize external I/O timing.
 
 ## Repository Policy
 
-Keep source files, MIF files, project configuration,
-and reproducible scripts under version control.
+Keep RTL source files, MIF files, Quartus project configuration and reproducible scripts under version control.
 
-Do not commit Quartus temporary databases or generated
-compilation directories.
+Do not commit Quartus temporary databases or generated compilation directories.
