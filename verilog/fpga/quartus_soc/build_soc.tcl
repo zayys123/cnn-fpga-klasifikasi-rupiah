@@ -1,0 +1,63 @@
+package require -exact qsys 16.1
+
+create_system cnn_soc
+set_project_property DEVICE_FAMILY "Cyclone V"
+set_project_property DEVICE "5CSXFC6D6F31C6"
+
+add_instance clk_0 clock_source
+set_instance_parameter_value clk_0 clockFrequency {50000000.0}
+
+add_instance intel_niosv_m_0 intel_niosv_m
+set_instance_parameter_value intel_niosv_m_0 resetSlave {onchip_memory2_0.s1}
+set_instance_parameter_value intel_niosv_m_0 resetOffset {0x00000000}
+set_instance_parameter_value intel_niosv_m_0 dbgResetEn {1}
+
+add_instance onchip_memory2_0 altera_avalon_onchip_memory2
+set_instance_parameter_value onchip_memory2_0 dataWidth {32}
+set_instance_parameter_value onchip_memory2_0 memorySize {131072.0}
+set_instance_parameter_value onchip_memory2_0 allowInSystemMemoryContentEditor {0}
+
+add_instance jtag_uart_0 altera_avalon_jtag_uart
+
+add_instance cnn_avalon_ip_0 cnn_avalon_ip
+
+add_connection clk_0.clk intel_niosv_m_0.clk
+add_connection clk_0.clk onchip_memory2_0.clk1
+add_connection clk_0.clk jtag_uart_0.clk
+add_connection clk_0.clk cnn_avalon_ip_0.clock
+
+add_connection clk_0.clk_reset intel_niosv_m_0.reset
+add_connection clk_0.clk_reset onchip_memory2_0.reset1
+add_connection clk_0.clk_reset jtag_uart_0.reset
+add_connection clk_0.clk_reset cnn_avalon_ip_0.reset
+add_connection intel_niosv_m_0.dbg_reset_out clk_0.clk_in_reset
+add_connection intel_niosv_m_0.dbg_reset_out intel_niosv_m_0.ndm_reset_in
+
+add_connection intel_niosv_m_0.instruction_manager onchip_memory2_0.s1
+add_connection intel_niosv_m_0.instruction_manager intel_niosv_m_0.dm_agent
+
+add_connection intel_niosv_m_0.data_manager onchip_memory2_0.s1
+add_connection intel_niosv_m_0.data_manager intel_niosv_m_0.dm_agent
+add_connection intel_niosv_m_0.data_manager intel_niosv_m_0.timer_sw_agent
+add_connection intel_niosv_m_0.data_manager jtag_uart_0.avalon_jtag_slave
+add_connection intel_niosv_m_0.data_manager cnn_avalon_ip_0.avalon_slave_0
+
+add_connection intel_niosv_m_0.platform_irq_rx jtag_uart_0.irq
+set_connection_parameter_value intel_niosv_m_0.platform_irq_rx/jtag_uart_0.irq irqNumber {0}
+
+set_connection_parameter_value intel_niosv_m_0.instruction_manager/onchip_memory2_0.s1 baseAddress {0x00000000}
+set_connection_parameter_value intel_niosv_m_0.data_manager/onchip_memory2_0.s1 baseAddress {0x00000000}
+set_connection_parameter_value intel_niosv_m_0.instruction_manager/intel_niosv_m_0.dm_agent baseAddress {0x00020000}
+set_connection_parameter_value intel_niosv_m_0.data_manager/intel_niosv_m_0.dm_agent baseAddress {0x00020000}
+set_connection_parameter_value intel_niosv_m_0.data_manager/intel_niosv_m_0.timer_sw_agent baseAddress {0x00030000}
+set_connection_parameter_value intel_niosv_m_0.data_manager/jtag_uart_0.avalon_jtag_slave baseAddress {0x00030040}
+set_connection_parameter_value intel_niosv_m_0.data_manager/cnn_avalon_ip_0.avalon_slave_0 baseAddress {0x00030060}
+
+add_interface clk clock sink
+set_interface_property clk EXPORT_OF clk_0.clk_in
+add_interface reset reset sink
+set_interface_property reset EXPORT_OF clk_0.clk_in_reset
+add_interface ledout conduit end
+set_interface_property ledout EXPORT_OF cnn_avalon_ip_0.conduit_end
+
+save_system cnn_soc.qsys

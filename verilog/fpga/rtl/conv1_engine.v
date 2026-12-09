@@ -108,9 +108,9 @@ module conv1_engine (
     // TAP ADDRESS GENERATION
     // =====================================
 
-    wire [1:0] tap_ic;
-    wire [1:0] tap_ky;
-    wire [1:0] tap_kx;
+    reg [1:0] tap_ic;
+    reg [1:0] tap_ky;
+    reg [1:0] tap_kx;
 
     wire signed [6:0] output_y_signed;
     wire signed [6:0] output_x_signed;
@@ -128,11 +128,11 @@ module conv1_engine (
     wire [12:0] output_addr_calc;
 
 
-    assign tap_ic = pixel_tap_index / 5'd9;
+    
 
-    assign tap_ky = (pixel_tap_index % 5'd9) / 5'd3;
+    
 
-    assign tap_kx = pixel_tap_index % 5'd3;
+    
 
 
     assign output_y_signed =
@@ -338,7 +338,7 @@ module conv1_engine (
             output_y <= 5'd0;
             output_x <= 5'd0;
 
-            tap_padding <= 1'b0;
+            tap_padding <= 1'b0; tap_ic <= 2'd0; tap_ky <= 2'd0; tap_kx <= 2'd0;
 
             busy <= 1'b0;
             done <= 1'b0;
@@ -368,7 +368,7 @@ module conv1_engine (
                         output_y <= 5'd0;
                         output_x <= 5'd0;
 
-                        tap_padding <= 1'b0;
+                        tap_padding <= 1'b0; tap_ic <= 2'd0; tap_ky <= 2'd0; tap_kx <= 2'd0;
 
                         error <= 1'b0;
                         saturated <= 1'b0;
@@ -402,7 +402,7 @@ module conv1_engine (
 
                 ST_PIXEL_START: begin
 
-                    state <= ST_WAIT_TAP_REQ;
+                    tap_ic <= 2'd0; tap_ky <= 2'd0; tap_kx <= 2'd0; state <= ST_WAIT_TAP_REQ;
 
                 end
 
@@ -444,7 +444,7 @@ module conv1_engine (
 
                     else
 
-                        state <= ST_TAP_READ;
+                        begin if (tap_kx == 2'd2) begin tap_kx <= 2'd0; if (tap_ky == 2'd2) begin tap_ky <= 2'd0; tap_ic <= tap_ic + 2'd1; end else begin tap_ky <= tap_ky + 2'd1; end end else begin tap_kx <= tap_kx + 2'd1; end state <= ST_TAP_READ; end
 
                 end
 

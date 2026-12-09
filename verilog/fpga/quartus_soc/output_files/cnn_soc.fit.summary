@@ -1,0 +1,20 @@
+Fitter Status : Successful - Wed Dec  9 16:34:10 2026
+Quartus Prime Version : 25.1std.0 Build 1129 10/21/2025 SC Lite Edition
+Revision Name : cnn_soc
+Top-level Entity Name : cnn_soc
+Family : Cyclone V
+Device : 5CSXFC6D6F31C6
+Timing Models : Final
+Logic utilization (in ALMs) : 3,595 / 41,910 ( 9 % )
+Total registers : 4665
+Total pins : 12 / 499 ( 2 % )
+Total virtual pins : 0
+Total block memory bits : 1,202,432 / 5,662,720 ( 21 % )
+Total RAM Blocks : 163 / 553 ( 29 % )
+Total DSP Blocks : 14 / 112 ( 13 % )
+Total HSSI RX PCSs : 0 / 9 ( 0 % )
+Total HSSI PMA RX Deserializers : 0 / 9 ( 0 % )
+Total HSSI TX PCSs : 0 / 9 ( 0 % )
+Total HSSI PMA TX Serializers : 0 / 9 ( 0 % )
+Total PLLs : 0 / 15 ( 0 % )
+Total DLLs : 0 / 4 ( 0 % )

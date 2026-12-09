@@ -71,9 +71,9 @@ module conv3_engine (
     reg tap_padding;
 
     // TAP ADDRESS GENERATION
-    wire [3:0] tap_ic;
-    wire [1:0] tap_ky;
-    wire [1:0] tap_kx;
+    reg [3:0] tap_ic;
+    reg [1:0] tap_ky;
+    reg [1:0] tap_kx;
 
     wire signed [5:0] output_y_signed;
     wire signed [5:0] output_x_signed;
@@ -91,14 +91,11 @@ module conv3_engine (
     wire [10:0] output_addr_calc;
 
     // TAP INDEX MAPPING
-    assign tap_ic =
-        pixel_tap_index / 8'd9;
+    
 
-    assign tap_ky =
-        (pixel_tap_index % 8'd9) / 8'd3;
+    
 
-    assign tap_kx =
-        pixel_tap_index % 8'd3;
+    
 
     // COORDINATE EXTENSION
     assign output_y_signed =
@@ -250,7 +247,7 @@ module conv3_engine (
             output_y <= 3'd0;
             output_x <= 3'd0;
 
-            tap_padding <= 1'b0;
+            tap_padding <= 1'b0; tap_ic <= 4'd0; tap_ky <= 2'd0; tap_kx <= 2'd0;
 
             busy <= 1'b0;
             done <= 1'b0;
@@ -274,7 +271,7 @@ module conv3_engine (
                         output_y <= 3'd0;
                         output_x <= 3'd0;
 
-                        tap_padding <= 1'b0;
+                        tap_padding <= 1'b0; tap_ic <= 4'd0; tap_ky <= 2'd0; tap_kx <= 2'd0;
 
                         error <= 1'b0;
                         saturated <= 1'b0;
@@ -292,7 +289,7 @@ module conv3_engine (
                 end
 
                 ST_PIXEL_START: begin
-                    state <= ST_WAIT_TAP_REQ;
+                    tap_ic <= 4'd0; tap_ky <= 2'd0; tap_kx <= 2'd0; state <= ST_WAIT_TAP_REQ;
                 end
 
                 ST_WAIT_TAP_REQ: begin
@@ -315,7 +312,7 @@ module conv3_engine (
                     if (pixel_tap_index == 8'd143)
                         state <= ST_WAIT_PIXEL;
                     else
-                        state <= ST_TAP_READ;
+                        begin if (tap_kx == 2'd2) begin tap_kx <= 2'd0; if (tap_ky == 2'd2) begin tap_ky <= 2'd0; tap_ic <= tap_ic + 4'd1; end else begin tap_ky <= tap_ky + 2'd1; end end else begin tap_kx <= tap_kx + 2'd1; end state <= ST_TAP_READ; end
 
                 end
 

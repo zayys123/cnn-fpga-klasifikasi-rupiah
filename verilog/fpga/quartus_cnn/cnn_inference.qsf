@@ -1,0 +1,47 @@
+set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CSXFC6D6F31C6
+set_global_assignment -name TOP_LEVEL_ENTITY cnn_inference_top
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION 25.1STD.0
+set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
+set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
+set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
+set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
+set_global_assignment -name NUM_PARALLEL_PROCESSORS ALL
+
+set_global_assignment -name VERILOG_FILE "../rtl/sync_rom_mif.v"
+set_global_assignment -name VERILOG_FILE "../rtl/cnn_rom_bank.v"
+set_global_assignment -name VERILOG_FILE "../rtl/mac_int8.v"
+set_global_assignment -name VERILOG_FILE "../rtl/requant_relu_uint8_pipe.v"
+set_global_assignment -name VERILOG_FILE "../rtl/conv_pixel_engine.v"
+set_global_assignment -name VERILOG_FILE "../rtl/conv1_engine.v"
+set_global_assignment -name VERILOG_FILE "../rtl/conv2_pixel_engine.v"
+set_global_assignment -name VERILOG_FILE "../rtl/conv2_engine.v"
+set_global_assignment -name VERILOG_FILE "../rtl/conv3_pixel_engine.v"
+set_global_assignment -name VERILOG_FILE "../rtl/conv3_engine.v"
+set_global_assignment -name VERILOG_FILE "../rtl/maxpool_engine.v"
+set_global_assignment -name VERILOG_FILE "../rtl/gap_engine.v"
+set_global_assignment -name VERILOG_FILE "../rtl/fc_engine.v"
+set_global_assignment -name VERILOG_FILE "../rtl/cnn_inference_core.v"
+set_global_assignment -name VERILOG_FILE "../rtl/cnn_inference_top.v"
+set_global_assignment -name SDC_FILE "cnn_inference.sdc"
+
+set_instance_assignment -name VIRTUAL_PIN ON -to rst_n
+set_instance_assignment -name VIRTUAL_PIN ON -to start
+set_instance_assignment -name VIRTUAL_PIN ON -to img_wr_en
+set_instance_assignment -name VIRTUAL_PIN ON -to img_wr_addr
+set_instance_assignment -name VIRTUAL_PIN ON -to img_wr_data
+set_instance_assignment -name VIRTUAL_PIN ON -to logit_rd_addr
+set_instance_assignment -name VIRTUAL_PIN ON -to logit_rd_data
+set_instance_assignment -name VIRTUAL_PIN ON -to predicted_class
+set_instance_assignment -name VIRTUAL_PIN ON -to busy
+set_instance_assignment -name VIRTUAL_PIN ON -to done
+set_instance_assignment -name VIRTUAL_PIN ON -to error
+set_instance_assignment -name VIRTUAL_PIN ON -to saturated
+set_instance_assignment -name VIRTUAL_PIN ON -to cycle_count
+
+set_global_assignment -name LAST_QUARTUS_VERSION "25.1std.0 Lite Edition"
+set_global_assignment -name OPTIMIZATION_MODE "HIGH PERFORMANCE EFFORT"
+set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_RETIMING ON
+set_global_assignment -name PHYSICAL_SYNTHESIS_COMBO_LOGIC ON
+set_global_assignment -name PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION ON
+set_global_assignment -name SEED 3
