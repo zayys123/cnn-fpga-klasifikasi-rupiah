@@ -178,7 +178,34 @@ Selain di layar komputer, status sistem dapat dipantau langsung melalui deretan 
 
 ---
 
-## 5. Kendala Umum & Solusi (*Troubleshooting*)
+## 5. Cara Menguji dengan Gambar Uang Baru
+
+Pada versi V1, FPGA **tidak menerima file foto mentah (`.jpg`/`.png`) secara langsung**. Karena keterbatasan On-Chip RAM (128 KB) dan spesifikasi antarmuka perangkat keras, akselerator `cnn_avalon_ip` hanya memproses tepat **3.072 byte piksel mentah** berformat **RGB 32×32** (*preprocessing* V3 Full-Frame) yang ditanam di file header C `verilog/fpga/quartus_soc/software/app/test_image_000.h`.
+
+Untuk menguji dengan gambar uang Rupiah lain, ikuti langkah berikut:
+
+1. **Siapkan & Konversi Gambar:**
+   - Ambil foto uang kertas (`.jpg`/`.png`) dengan posisi penuh (*full-frame*) dan pencahayaan cukup, atau gunakan sampel lain dari 14 *golden vectors* di folder `artifacts/`.
+   - Ubah ukuran gambar menjadi **32×32 piksel RGB** sesuai *preprocessing* V3 Full-Frame pada skrip Python di `algoritma/python/`, lalu simpan 3.072 nilai pikselnya ke `verilog/fpga/quartus_soc/software/app/test_image_000.h` *(pertahankan nama array yang sama agar `main.c` tidak perlu diubah)*.
+2. **Kompilasi Ulang Firmware C Nios-V:**
+   Buka **Nios V Command Shell**, lalu jalankan:
+   ~~~bat
+   cd /d D:\GitHub\cnn-fpga-klasifikasi-rupiah\verilog\fpga\quartus_soc
+   cmake --build software/app/build --target create-hex
+   copy /Y software\app\build\onchip_memory2_0.hex onchip_memory2_0.hex
+   ~~~
+3. **Perbarui Isi Memori `.sof` Secara Cepat (Tanpa Full Compile):**
+   Karena rangkaian perangkat keras tidak berubah (hanya data citra di RAM yang diganti), pembaruan `.sof` cukup dilakukan dalam hitungan detik:
+   ~~~bat
+   quartus_cdb cnn_soc -c cnn_soc --update_mif
+   quartus_asm cnn_soc -c cnn_soc
+   ~~~
+   *(Catatan: Jika proyek belum pernah dikompilasi penuh di PC tersebut, jalankan `quartus_sh --flow compile cnn_soc` terlebih dahulu.)*
+4. **Upload & Uji di Board:**
+   Program ulang `output_files/cnn_soc.sof` melalui **Quartus Programmer**, buka `juart-terminal`, lalu tekan tombol **`KEY[0]`** untuk melihat hasil klasifikasi gambar baru tersebut.
+
+---
+## 6. Kendala Umum & Solusi (*Troubleshooting*)
 
 | Kendala | Penyebab Umum | Solusi |
 | :--- | :--- | :--- |
@@ -188,7 +215,7 @@ Selain di layar komputer, status sistem dapat dipantau langsung melalui deretan 
 
 ---
 
-## 6. Dokumentasi Teknis Lanjutan & Batasan Sistem
+## 7. Dokumentasi Teknis Lanjutan & Batasan Sistem
 
 - **Peta Register Avalon-MM (`0x0003_0060`):** [`docs/register_map.md`](docs/register_map.md)
 - **Detail Teknis Perakitan Qsys:** [`verilog/fpga/platform_designer/README.md`](verilog/fpga/platform_designer/README.md)
