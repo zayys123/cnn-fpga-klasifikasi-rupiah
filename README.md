@@ -66,9 +66,14 @@ cd cnn-fpga-klasifikasi-rupiah
 Jika belum memiliki board fisik dan ingin menguji kebenaran perhitungan perangkat keras:
 1. Buka aplikasi **ModelSim - Intel FPGA Starter Edition**.
 2. Arahkan direktori kerja (*File > Change Directory*) ke `verilog/fpga/testbench`.
-3. Kompilasi seluruh file `.v` dari `verilog/fpga/rtl/` beserta `tb_cnn_avalon_ip.v` (pastikan folder `weights/mif/` berada satu tingkat di atas direktori simulasi).
-4. Jalankan simulasi `tb_cnn_avalon_ip` selama `40 ms` dan amati transkrip; simulasi dinyatakan berhasil jika muncul pesan **`PASS`** dengan nilai kelas prediksi dan 7 nilai *logit* yang sesuai referensi.
-
+3. Ketik perintah berikut pada kolom **Transcript** di bagian bawah ModelSim:
+   ~~~tcl
+   vlib work
+   vlog ../rtl/*.v tb_cnn_avalon_ip.v
+   vsim -gui -suppress 10000,3017,3722 -L altera_mf_ver work.tb_cnn_avalon_ip
+   run -all
+   ~~~
+4. Simulasi dinyatakan berhasil jika pada transkrip muncul pesan **`AVALON CNN IP VERIFICATION PASS`** beserta output `STATUS=0x00000002 | CLASS=0 | CYCLES=1644131 | LED=0x100` *(untuk menguji 14 citra sekaligus, ganti `tb_cnn_avalon_ip` dengan `tb_cnn_inference_e2e`)*.
 ### Tahap 3 — Membangun Sistem SoC & Program C Nios-V
 Tahap ini merakit prosesor Nios-V/m bersama akselerator CNN dan mengompilasi kode program C (`main.c`) ke dalam memori RAM internal FPGA (`onchip_memory2_0.hex`).
 
