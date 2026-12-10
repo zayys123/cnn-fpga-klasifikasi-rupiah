@@ -1,61 +1,183 @@
-﻿# Rupiah-Vision: Implementasi CNN Berbasis FPGA untuk Klasifikasi Nominal Uang Kertas Rupiah
+﻿# Rupiah-Vision: Panduan Implementasi CNN Berbasis FPGA untuk Klasifikasi Nominal Uang Rupiah
 
-**Target platform:** Terasic DE10-Standard (Cyclone V SoC FPGA `5CSXFC6D6F31C6`)
-**Arsitektur:** `RupiahTinyCNN` (INT8 PTQ) + Intel/Altera Nios-V/m SoC (Avalon-MM)
-**Catatan Progres:** Lihat [`progress/PROGRESS.md`](progress/PROGRESS.md)
+**Rupiah-Vision** adalah proyek akselerator kecerdasan buatan (*Convolutional Neural Network* / CNN) yang berjalan langsung di atas chip FPGA **Cyclone V** (**Terasic DE10-Standard**) untuk mengenali 7 nominal uang kertas Rupiah (`Rp 1.000`, `Rp 2.000`, `Rp 5.000`, `Rp 10.000`, `Rp 20.000`, `Rp 50.000`, dan `Rp 100.000`).
+
+Sistem ini menggabungkan dua bagian utama di dalam satu chip FPGA (*System-on-Chip*):
+1. **Prosesor Nios-V/m (RISC-V):** Bertugas sebagai otak pengatur yang memuat data gambar dan menampilkan hasil ke layar komputer.
+2. **Akselerator CNN (`cnn_avalon_ip`):** Rangkaian perangkat keras khusus dalam bahasa Verilog (presisi **INT8**) yang menghitung lapisan konvolusi, *pooling*, dan klasifikasi secara cepat.
+
+> **Catatan:** Seluruh catatan perkembangan proyek, hasil verifikasi simulasi, dan tabel performa *timing* didokumentasikan secara terpisah di [`progress/PROGRESS.md`](progress/PROGRESS.md).
 
 ---
 
-## 1. Gambaran Umum
+## 1. Persiapan Perangkat Keras & Perangkat Lunak
 
-Rupiah-Vision adalah sistem klasifikasi 7 nominal uang kertas Rupiah (Rp1.000, Rp2.000, Rp5.000, Rp10.000, Rp20.000, Rp50.000, Rp100.000) berbasis Convolutional Neural Network (CNN) yang diimplementasikan pada perangkat keras FPGA.
+Sebelum mencoba menjalankan proyek ini, pastikan perangkat berikut sudah terpasang di PC Windows:
 
-Model dilatih menggunakan Python, dikuantisasi ke presisi **INT8** menggunakan Post-Training Quantization (PTQ), diterjemahkan ke dalam **Verilog HDL**, lalu dibungkus sebagai custom peripheral Avalon-MM (`cnn_avalon_ip`) yang dikendalikan oleh prosesor RISC-V **Nios-V/m**.
+### A. Perangkat Keras (*Hardware*)
+- **Board FPGA:** Terasic DE10-Standard (Cyclone V SoC `5CSXFC6D6F31C6`).
+- **Adaptor Daya:** Power supply 12V DC bawaan DE10-Standard.
+- **Kabel Data:** Kabel Mini-USB (untuk koneksi **USB-Blaster II** dari port USB-Blaster board ke PC).
 
-## 2. Spesifikasi Sistem
+### B. Perangkat Lunak (*Software*)
+1. **Intel / Altera Quartus Prime Lite Edition (v25.1std atau kompatibel):**
+   - Digunakan untuk mensintesis kode Verilog, merakit sistem SoC di **Platform Designer (Qsys)**, dan mengunduh program ke board lewat **Quartus Programmer**.
+   - Sudah termasuk **Nios V Command Shell** (berisi *compiler* C RISC-V `cmake`, `niosv-bsp`, `niosv-app`, dan `juart-terminal`).
+2. **ModelSim - Intel FPGA Starter Edition (v10.5b):** *(Opsional, hanya jika ingin menjalankan simulasi RTL sebelum uji board)*.
+3. **Git for Windows:** Untuk mengunduh (*clone*) repositori ini.
+4. **Python 3 (PyTorch, NumPy):** *(Opsional, hanya jika ingin melatih ulang model atau menghasilkan ulang vektor uji di folder `algoritma/python/`)*.
 
-| Komponen | Spesifikasi |
-|---|---|
-| Model & Input | `RupiahTinyCNN`, citra RGB 32x32 (V3 Full-Frame), 5.047 parameter |
-| Presisi Hardware | INT8 (bobot & aktivasi), akumulator & logit INT32 |
-| Akselerator CNN | Verilog HDL (`conv1`, `maxpool1`, `conv2`, `maxpool2`, `conv3`, `gap`, `fc`) |
-| Antarmuka SoC | Avalon-MM Slave 32-bit (`0x0003_0060`), Conduit `ledout[9:0]` |
-| Soft-Core Processor | Nios-V/m + On-Chip RAM 128 KB + JTAG UART |
-| Board Target | Terasic DE10-Standard (`clk_clk`: `PIN_AF14`, `reset`: `PIN_AJ4`, `LEDR[9:0]`: `PIN_AA24`-`PIN_AC22`) |
+---
 
-## 3. Struktur Repository
+## 2. Struktur Folder Proyek
 
 ~~~text
 cnn-fpga-klasifikasi-rupiah/
-+-- algoritma/                  # Training Python, PTQ INT8, referensi C & MATLAB
-+-- artifacts/                  # Golden vectors & hasil audit kuantisasi
-+-- dataset/                    # Metadata dan dokumentasi dataset
-+-- docs/                       # arsitektur.md, metodologi.md, register_map.md
-+-- output/                     # Laporan dan publikasi
-+-- progress/                   # PROGRESS.md (log progres & hasil benchmark)
++-- algoritma/                  # Kode pelatihan model CNN (Python), kuantisasi INT8, & referensi C/MATLAB
++-- artifacts/                  # Golden vectors (14 gambar uji) & parameter bobot hasil kuantisasi
++-- dataset/                    # Metadata dan dokumentasi struktur dataset
++-- docs/                       # Dokumentasi teknis (arsitektur.md, metodologi.md, register_map.md)
++-- progress/                   # PROGRESS.md (log riwayat pengerjaan & hasil benchmark)
 +-- verilog/fpga/
-|   +-- rtl/                    # Modul CNN INT8 & wrapper Avalon-MM (cnn_avalon_ip.v)
-|   +-- testbench/              # Testbench unit, E2E 14 gambar, dan Avalon-MM IP
-|   +-- weights/mif/            # File memori bobot, bias, multiplier & shift (.mif)
-|   +-- quartus/                # Proyek uji ROM pada DE10-Standard
-|   +-- quartus_cnn/            # Proyek synthesis & timing closure CNN standalone
-|   +-- quartus_soc/            # Proyek SoC Nios-V/m + CNN + firmware C
-|   +-- platform_designer/      # Panduan build Platform Designer / Qsys
-+-- README.md
+|   +-- rtl/                    # Kode sumber hardware Verilog (akselerator CNN & Avalon-MM IP)
+|   +-- testbench/              # File simulasi untuk pengujian di ModelSim
+|   +-- weights/mif/            # File memori bobot & bias CNN (.mif) yang ditanam ke FPGA
+|   +-- quartus_cnn/            # Proyek Quartus untuk uji modul CNN berdiri sendiri (standalone)
+|   +-- quartus_soc/            # Proyek utama Nios-V SoC + Akselerator CNN + Firmware C
+|   +-- platform_designer/      # Panduan teknis perakitan sistem Qsys
++-- README.md                   # Halaman panduan utama ini
 ~~~
 
-## 4. Panduan Reproduksi & Dokumentasi Teknis
+---
 
-- **Register Map & Conduit LED:** [`docs/register_map.md`](docs/register_map.md)
-- **Panduan Build Nios-V SoC & Quartus:** [`verilog/fpga/platform_designer/README.md`](verilog/fpga/platform_designer/README.md)
-- **Log Progres & Hasil Pengujian:** [`progress/PROGRESS.md`](progress/PROGRESS.md)
+## 3. Langkah-Langkah Menjalankan Proyek (Dari Nol ke Board FPGA)
 
-### Alur Build Singkat (Nios-V SoC)
-1. Masuk ke `verilog/fpga/quartus_soc/` dan generate sistem Qsys (`build_soc.tcl`).
-2. Compile firmware `software/app/main.c` menggunakan `niosv-bsp`, `niosv-app`, dan `cmake` untuk menghasilkan `onchip_memory2_0.hex`.
-3. Muat `.hex` ke `onchip_memory2_0` (`init_ram_hex.tcl`) lalu compile proyek Quartus (`quartus_sh --flow compile cnn_soc`).
-4. Program `output_files/cnn_soc.sof` ke DE10-Standard via Quartus Programmer dan pantau output melalui `juart-terminal`.
+### Tahap 1 — Unduh (*Clone*) Repositori
+Buka **Windows PowerShell** atau **Command Prompt**, lalu jalankan:
 
-## 5. Batasan Sistem
+~~~powershell
+git clone https://github.com/zayys123/cnn-fpga-klasifikasi-rupiah.git
+cd cnn-fpga-klasifikasi-rupiah
+~~~
 
-Proyek ini difokuskan pada klasifikasi nominal uang kertas berdasarkan citra digital dan tidak dirancang untuk mendeteksi keaslian atau uang palsu.
+> **Penting:** Pastikan folder repositori disimpan di jalur (*path*) yang **tidak mengandung spasi** (contoh: `D:\GitHub\cnn-fpga-klasifikasi-rupiah`), karena *toolchain* Quartus dan CMake sensitif terhadap spasi pada nama folder.
+
+### Tahap 2 — (Opsional) Uji Simulasi di ModelSim
+Jika belum memiliki board fisik dan ingin menguji kebenaran perhitungan perangkat keras:
+1. Buka aplikasi **ModelSim - Intel FPGA Starter Edition**.
+2. Arahkan direktori kerja (*File > Change Directory*) ke `verilog/fpga/testbench`.
+3. Kompilasi seluruh file `.v` dari `verilog/fpga/rtl/` beserta `tb_cnn_avalon_ip.v` (pastikan folder `weights/mif/` berada satu tingkat di atas direktori simulasi).
+4. Jalankan simulasi `tb_cnn_avalon_ip` selama `40 ms` dan amati transkrip; simulasi dinyatakan berhasil jika muncul pesan **`PASS`** dengan nilai kelas prediksi dan 7 nilai *logit* yang sesuai referensi.
+
+### Tahap 3 — Membangun Sistem SoC & Program C Nios-V
+Tahap ini merakit prosesor Nios-V/m bersama akselerator CNN dan mengompilasi kode program C (`main.c`) ke dalam memori RAM internal FPGA (`onchip_memory2_0.hex`).
+
+1. Buka **Nios V Command Shell** dari menu Start Windows (di dalam folder instalasi Intel FPGA / Quartus Prime 25.1std).
+2. Masuk ke direktori `quartus_soc`:
+   ~~~bash
+   cd /d/GitHub/cnn-fpga-klasifikasi-rupiah/verilog/fpga/quartus_soc
+   ~~~
+3. Bangun sistem hardware Platform Designer (`cnn_soc.qsys`):
+   ~~~bash
+   qsys-script --script=build_soc.tcl
+   qsys-generate cnn_soc.qsys --synthesis=VERILOG
+   ~~~
+4. Kompilasi kode C Nios-V menjadi file memori `.hex`:
+   ~~~bash
+   niosv-bsp -c -t=hal -s=cnn_soc.sopcinfo software/bsp/settings.bsp
+   niosv-app -a=software/app -b=software/bsp -s=software/app/main.c
+   cmake -S software/app -B software/app/build -G "Unix Makefiles"
+   cmake --build software/app/build
+   ~~~
+5. Tanamkan file `onchip_memory2_0.hex` hasil kompilasi ke dalam RAM sistem Qsys:
+   ~~~bash
+   qsys-script --script=init_ram_hex.tcl
+   qsys-generate cnn_soc.qsys --synthesis=VERILOG
+   ~~~
+
+### Tahap 4 — Kompilasi Desain FPGA (`.sof`) di Quartus Prime
+Konfigurasi pin untuk board **Terasic DE10-Standard** sudah disiapkan di file `cnn_soc.qsf` (`clk_clk` pada `PIN_AF14`, tombol reset `KEY[0]` pada `PIN_AJ4`, dan 10 LED merah `LEDR[9:0]` pada `PIN_AA24`–`PIN_AC22`).
+
+Jalankan perintah berikut untuk menghasilkan file konfigurasi FPGA (`cnn_soc.sof`):
+
+~~~bash
+quartus_sh --flow compile cnn_soc
+~~~
+
+Tunggu proses kompilasi selesai (~15–20 menit) hingga muncul file **`output_files/cnn_soc.sof`**.
+
+### Tahap 5 — Memprogram Board DE10-Standard & Melihat Hasil
+1. **Hubungkan Perangkat:**
+   - Pasang adaptor 12V DC dan kabel Mini-USB dari port **USB-Blaster** di board DE10-Standard ke PC.
+   - Tekan tombol daya merah (**POWER**) pada board hingga lampu indikator board menyala.
+2. **Upload Bitstream (`.sof`) ke FPGA:**
+   - Buka aplikasi **Quartus Prime**, lalu pilih menu **Tools > Programmer**.
+   - Klik **Hardware Setup...**, pilih **DE-SoC [USB-1]** pada *Currently selected hardware*, lalu klik **Close**.
+   - Klik **Auto Detect** di panel kiri, pilih perangkat **`5CSXFC6D6`**, lalu klik **OK / Yes**.
+   - Klik dua kali tulisan `<none>` pada baris **`5CSXFC6D6`**, lalu pilih file `verilog/fpga/quartus_soc/output_files/cnn_soc.sof`.
+   - Centang kotak **Program/Configure** pada baris `5CSXFC6D6`, lalu klik **Start** dan tunggu *Progress* mencapai **100% (Successful)**.
+3. **Buka Terminal Serial JTAG UART:**
+   - Di jendela **Nios V Command Shell**, jalankan perintah:
+~~~bash
+juart-terminal
+~~~
+4. **Jalankan Klasifikasi:**
+   - Tekan tombol tekan **`KEY[0]`** di pojok kanan bawah board DE10-Standard untuk mereset prosesor Nios-V dan memulai proses klasifikasi citra uji.
+
+---
+
+## 4. Cara Membaca Hasil Pengujian
+
+### A. Tampilan di Layar Komputer (`juart-terminal`)
+Setelah tombol `KEY[0]` ditekan, terminal akan menampilkan ringkasan eksekusi secara otomatis:
+
+~~~text
+=== RupiahTinyCNN Nios-V SoC ===
+Loading 3072 pixels into CNN accelerator...
+Starting inference...
+Done!
+Status     : 0x00000002
+Cycles     : 1644131
+Prediction : class 0 (Rp 1.000)
+Logits     : [ ... 7 nilai skor kelas ... ]
+~~~
+
+**Tabel Kode Kelas Nominal:**
+
+| Kode Kelas (`class`) | Biner (`LEDR[2:0]`) | Nominal Rupiah |
+| :---: | :---: | :--- |
+| `0` | `000` | Rp 1.000 |
+| `1` | `001` | Rp 2.000 |
+| `2` | `010` | Rp 5.000 |
+| `3` | `011` | Rp 10.000 |
+| `4` | `100` | Rp 20.000 |
+| `5` | `101` | Rp 50.000 |
+| `6` | `110` | Rp 100.000 |
+
+### B. Indikator Lampu LED Fisik (`LEDR[9:0]` pada Board)
+Selain di layar komputer, status sistem dapat dipantau langsung melalui deretan 10 lampu LED merah di atas sakelar geser board DE10-Standard:
+
+- **`LEDR[9]` (`busy`):** Menyala sesaat (~33 milidetik) ketika akselerator CNN sedang menghitung, lalu padam setelah selesai.
+- **`LEDR[8]` (`done`):** Menyala permanen sebagai tanda proses klasifikasi telah selesai.
+- **`LEDR[7]` (`error`):** **Harus tetap padam** (hanya menyala jika terjadi kesalahan internal).
+- **`LEDR[2:0]` (`predicted_class`):** Menampilkan nomor kelas hasil klasifikasi dalam bentuk biner 3-bit sesuai tabel di atas.
+
+---
+
+## 5. Kendala Umum & Solusi (*Troubleshooting*)
+
+| Kendala | Penyebab Umum | Solusi |
+| :--- | :--- | :--- |
+| **Board tidak muncul di *Hardware Setup*** | Driver USB-Blaster belum terpasang atau kabel tertancap di port USB yang salah | Pastikan kabel tertancap di port Mini-USB berlabel **USB-Blaster** (bukan UART-to-USB) dan cek *Device Manager* Windows. |
+| **Tidak ada tulisan muncul di `juart-terminal`** | Program Nios-V sudah selesai berjalan sebelum terminal dibuka | Biarkan `juart-terminal` terbuka, lalu tekan tombol **`KEY[0]`** di board untuk mengulang eksekusi dari awal. |
+| **Sistem tidak merespons setelah `Start` di Programmer** | Tombol reset `KEY[0]` aktif-rendah atau *bitstream* belum termuat ke chip FPGA (`5CSXFC6D6`) | Pastikan file `.sof` terpasang pada perangkat **`5CSXFC6D6`** (bukan `SOCVHPS`), lalu tekan **`KEY[0]`** satu kali. |
+
+---
+
+## 6. Dokumentasi Teknis Lanjutan & Batasan Sistem
+
+- **Peta Register Avalon-MM (`0x0003_0060`):** [`docs/register_map.md`](docs/register_map.md)
+- **Detail Teknis Perakitan Qsys:** [`verilog/fpga/platform_designer/README.md`](verilog/fpga/platform_designer/README.md)
+- **Log Progres & Benchmark Performa:** [`progress/PROGRESS.md`](progress/PROGRESS.md)
+
+**Batasan Sistem:** Rupiah-Vision dirancang untuk mengklasifikasikan nominal uang kertas Rupiah berdasarkan citra digital dan tidak ditujukan untuk mendeteksi keaslian uang atau uang palsu.
