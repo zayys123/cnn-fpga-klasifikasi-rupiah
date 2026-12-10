@@ -80,7 +80,7 @@ Tahap ini merakit prosesor Nios-V/m bersama akselerator CNN dan mengompilasi kod
 1. Buka **Nios V Command Shell** dari menu Start Windows (di dalam folder instalasi Intel FPGA / Quartus Prime 25.1std).
 2. Masuk ke direktori `quartus_soc`:
    ~~~bash
-   cd /d/GitHub/cnn-fpga-klasifikasi-rupiah/verilog/fpga/quartus_soc
+   cd /d D:\GitHub\cnn-fpga-klasifikasi-rupiah\verilog\fpga\quartus_soc
    ~~~
 3. Bangun sistem hardware Platform Designer (`cnn_soc.qsys`):
    ~~~bash
