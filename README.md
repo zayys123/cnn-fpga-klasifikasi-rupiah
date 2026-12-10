@@ -84,7 +84,8 @@ Tahap ini merakit prosesor Nios-V/m bersama akselerator CNN dan mengompilasi kod
    ~~~
 3. Bangun sistem hardware Platform Designer (`cnn_soc.qsys`):
    ~~~bash
-   qsys-script --script=build_soc.tcl
+   set PATH=%QUARTUS_ROOTDIR%\sopc_builder\bin;%PATH%
+qsys-script --script=build_soc.tcl
    qsys-generate cnn_soc.qsys --synthesis=VERILOG
    ~~~
 4. Kompilasi kode C Nios-V menjadi file memori `.hex`:
