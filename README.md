@@ -1,10 +1,10 @@
-# Implementasi CNN Berbasis FPGA untuk Klasifikasi Nominal Uang Kertas Rupiah
+﻿# Implementasi CNN Berbasis FPGA untuk Klasifikasi Nominal Uang Kertas Rupiah
 
 **Nama proyek:** Rupiah-Vision
 **Target platform:** Terasic DE10-Standard (Cyclone V SoC FPGA)
 **Metode:** Convolutional Neural Network (CNN)
 **Hardware precision:** INT8
-**Tanggal pembaruan:** 25 November 2026
+**Tanggal pembaruan:** 9 Desember 2026
 
 ---
 
@@ -12,213 +12,91 @@
 
 Rupiah-Vision merupakan proyek implementasi Convolutional Neural Network (CNN) untuk mengklasifikasikan nominal uang kertas Rupiah berdasarkan citra digital.
 
-Model CNN dikembangkan dan dilatih menggunakan Python. Model terpilih kemudian dikonversi menggunakan pendekatan Post-Training Quantization (PTQ) INT8 untuk mempersiapkan implementasi perangkat keras menggunakan Verilog HDL.
-
-Target implementasi adalah FPGA Terasic DE10-Standard berbasis Cyclone V SoC. Desain akan diverifikasi menggunakan ModelSim dan dikembangkan menggunakan Quartus Prime.
+Model CNN dikembangkan dan dilatih menggunakan Python, kemudian dikonversi menggunakan Post-Training Quantization (PTQ) INT8 untuk diimplementasikan dalam Verilog HDL dan diintegrasikan ke dalam System-on-Chip (SoC) berbasis prosesor RISC-V Nios-V/m pada FPGA Cyclone V.
 
 Fokus proyek adalah klasifikasi nominal uang kertas, bukan autentikasi keaslian uang.
 
 ## 2. Ruang Lingkup
 
-Sistem mencakup tujuh kelas nominal:
-
-- Rp1.000
-- Rp2.000
-- Rp5.000
-- Rp10.000
-- Rp20.000
-- Rp50.000
-- Rp100.000
-
-Konfigurasi baseline FPGA V1:
+Sistem mencakup tujuh kelas nominal: Rp1.000, Rp2.000, Rp5.000, Rp10.000, Rp20.000, Rp50.000, dan Rp100.000.
 
 | Komponen | Konfigurasi |
 |---|---|
 | Model | RupiahTinyCNN |
-| Input | RGB 32×32 |
-| Preprocessing | V3 Full-Frame |
+| Input | RGB 32x32 (V3 Full-Frame) |
 | Jumlah kelas | 7 |
-| Checkpoint | Epoch 98 |
-| Parameter model | 5.047 |
+| Checkpoint | Epoch 98 (5.047 parameter) |
 | Quantization | PTQ INT8 |
-| Hardware description | Verilog/SystemVerilog |
-| FPGA | Cyclone V SoC |
-| Board | Terasic DE10-Standard |
-
-Eksperimen resolusi 64×64 tetap dipertahankan sebagai pembanding. Baseline FPGA V1 menggunakan resolusi 32×32.
+| Hardware description | Verilog HDL |
+| Soft-core SoC | Intel/Altera Nios-V/m (RISC-V) + Avalon-MM |
+| FPGA / Board | Cyclone V SoC (`5CSXFC6D6F31C6`) / Terasic DE10-Standard |
 
 ## 3. Dataset dan Preprocessing
 
-Dataset terdiri dari 1.142 citra dengan pembagian:
+Dataset terdiri dari **1.142 citra** (Train: 799, Validation: 171, Test: 172) dengan preprocessing V3 full-frame 32x32 RGB. Audit dataset menemukan tujuh `physical_note_id` muncul di lintas split, sehingga hasil evaluasi akurasi masih bersifat eksploratif. Test split tidak digunakan pada PTQ maupun golden vectors.
 
-| Split | Jumlah citra |
-|---|---:|
-| Train | 799 |
-| Validation | 171 |
-| Test | 172 |
-| **Total** | **1.142** |
+## 4. Hasil CNN Baseline & Quantization INT8
 
-Preprocessing baseline menggunakan pendekatan V3 full-frame. Model menerima citra RGB dengan resolusi 32×32.
-
-Audit dataset telah dilakukan, termasuk pemetaan metadata, pemeriksaan hash, dan pemeriksaan identitas uang fisik.
-
-**Keterbatasan dataset:**
-
-Audit menemukan bahwa tujuh `physical_note_id` muncul pada train, validation, dan test. Oleh karena itu, hasil evaluasi saat ini belum membuktikan generalisasi terhadap uang fisik yang benar-benar berbeda atau sesi pengambilan gambar baru.
-
-Test split tidak digunakan dalam proses PTQ maupun pembuatan golden vectors.
-
-Dataset mentah tidak disertakan dalam repository ini sebelum izin penggunaan dan redistribusinya dipastikan.
-
-## 4. Hasil CNN Baseline
-
-Baseline final menggunakan checkpoint epoch 98 dari eksperimen 32×32.
-
-| Metrik | Hasil |
-|---|---:|
-| Best epoch | 98 |
-| Epoch training | 100 |
-| Validation images | 171 |
-| Accuracy | 67,25% |
-| Macro Precision | 67,16% |
-| Macro Recall | 69,13% |
-| Macro-F1 | 67,26% |
-| Best validation loss | 0,779725 |
-| Parameters | 5.047 |
-| MAC/image | 737.448 |
-
-Checkpoint epoch 98 ditetapkan sebagai baseline final CNN FPGA V1 dan tidak boleh ditimpa oleh eksperimen berikutnya.
-
-## 5. Quantization INT8
-
-Model FP32 dikonversi menggunakan metode Post-Training Quantization (PTQ) dengan kalibrasi aktivasi berdasarkan train split.
-
-Ringkasan proses:
-
-- Audit checkpoint FP32.
-- Verifikasi SHA-256 checkpoint.
-- Pemeriksaan kesesuaian ekspor FP32 NPZ.
-- Reproduksi metrik validation FP32.
-- Kalibrasi aktivasi menggunakan 799 gambar training.
-- Evaluasi model integer INT8 menggunakan 171 gambar validation.
-- Ekspor bobot dan parameter kuantisasi.
-- Pembuatan golden vectors.
-
-### Perbandingan FP32 dan INT8
-
-| Metrik | FP32 | INT8 |
+| Metrik (171 citra validasi) | FP32 (Epoch 98) | INT8 (PTQ) |
 |---|---:|---:|
-| Validation accuracy | 67,25% | 67,84% |
+| Validation Accuracy | 67,25% | 67,84% |
 | Macro-F1 | 67,26% | 67,92% |
 
-Prediction agreement antara FP32 dan INT8: **97,08%**.
+- Prediction agreement FP32 vs INT8: **97,08%** (737.448 MAC/image).
+- **14 golden vectors** (2 sampel/kelas) dan parameter shift signed 8-bit diekspor untuk verifikasi bit-accurate RTL.
 
-Hasil tersebut merupakan hasil evaluasi validation dan belum merupakan hasil pengujian hardware FPGA.
+## 5. Implementasi Verilog, Optimasi Timing, dan Integrasi Nios-V SoC
 
-### Golden Vectors
+Seluruh modul akselerator CNN (`conv1`, `maxpool1`, `conv2`, `maxpool2`, `conv3`, `gap`, `fc`, `cnn_inference_core`, `cnn_inference_top`) diimplementasikan dalam Verilog HDL dan dibungkus sebagai peripheral Avalon-MM Slave (`cnn_avalon_ip`, base address `0x0003_0060`) pada Platform Designer (`cnn_soc.qsys`).
 
-Sebanyak 14 golden vectors dihasilkan dari validation split, dengan dua sampel untuk setiap kelas nominal.
+### Verifikasi Fungsional (ModelSim)
 
-Golden vectors digunakan sebagai referensi untuk membandingkan hasil komputasi Python dengan implementasi RTL.
+- **End-to-End CNN (`tb_cnn_inference_e2e`):** **14/14 gambar PASS** (`0` logit mismatches dari 98 nilai INT32, `0` class mismatches, `1.644.131` siklus/gambar).
+- **Avalon-MM Custom IP (`tb_cnn_avalon_ip`):** **PASS** (transfer 3.072 piksel via `IOWR`, eksekusi inferensi, pembacaan kelas/logit via `IORD`, conduit `ledout = 0x100`).
+- **Nios-V SoC Integration (`cnn_soc_tb`):** Firmware C Nios-V berhasil boot dari `onchip_memory2_0.hex`, mencetak log via JTAG UART, dan menjalankan inferensi pada `cnn_avalon_ip_0`.
 
-### Shift Memory
+### Hasil Implementasi & Timing Closure Quartus (`5CSXFC6D6F31C6`)
 
-Parameter shift untuk tiga convolution layer telah dikonversi ke format signed 8-bit hexadecimal:
+| Metrik | CNN Standalone Baseline | CNN Standalone Final (Seed 3) | Full Nios-V SoC (`cnn_soc`) |
+|---|---|---|---|
+| **ALM** | 1.633 / 41.910 (4%) | **1.391 / 41.910 (3%)** | **3.595 / 41.910 (9%)** |
+| **Total Registers** | 1.084 | **1.822** | **4.665** |
+| **M10K RAM Blocks** | 30 / 553 (5%) | **30 / 553 (5%)** | **163 / 553 (29%)** |
+| **DSP Blocks** | 20 / 112 (18%) | **14 / 112 (13%)** | **14 / 112 (13%)** |
+| **Target Clock SDC** | 50 MHz (20 ns) | **100 MHz (10 ns)** | **50 MHz (20 ns)** |
+| **Setup Slack (Slow 85C)** | +2,762 ns | **+1,210 ns (PASS)** | **+8,009 ns (PASS)** |
+| **Hold Slack (Fast 0C)** | +0,168 ns | **+0,160 ns (PASS)** | **+0,097 ns (PASS)** |
+| **Fmax (Slow 85C / 0C)** | 58,01 MHz / - | **113,77 MHz / 112,25 MHz** | ~83,4 MHz (target 50 MHz) |
+| **Latensi Inferensi** | 31,77 ms @ 50 MHz | **16,44 ms @ 100 MHz (60,8 fps)** | **32,88 ms @ 50 MHz (30,4 fps)** |
 
-- Conv1: 8 channel.
-- Conv2: 16 channel.
-- Conv3: 24 channel.
+## 6. Status Jadwal
 
-## 6. Implementasi Verilog dan FPGA
+| Tanggal | Target pekerjaan | Status |
+|---|---|---|
+| 25 November 2026 | Baseline CNN, PTQ INT8, dan golden vectors | Selesai |
+| 2 Desember 2026 | RTL terverifikasi dicoba pada Quartus | Selesai |
+| 9 Desember 2026 | Optimasi timing 100 MHz, integrasi Nios-V SoC, dan kompilasi `.sof` DE10-Standard | Selesai (siap uji board) |
 
-Tahap berikutnya adalah menerjemahkan arsitektur CNN INT8 ke dalam Verilog HDL.
+## 7. Struktur Repository
 
-Rencana implementasi:
-
-1. Audit kontrak numerik model INT8.
-2. Implementasi MAC unit.
-3. Implementasi convolution engine.
-4. Implementasi ReLU dan pooling.
-5. Implementasi fully connected classifier.
-6. Implementasi controller dan memory interface.
-7. Pembuatan testbench.
-8. Verifikasi output RTL terhadap reference model Python.
-9. Integrasi ke proyek Quartus.
-
-Verifikasi harus memperhatikan signedness, lebar accumulator, rounding, saturation, multiplier, shift, dan urutan tensor.
-
-Status kompilasi serta simulasi RTL belum dinyatakan berhasil sampai seluruh pengujian benar-benar dilakukan.
-
-## 7. Target Jadwal
-
-| Tanggal | Target pekerjaan |
-|---|---|
-| 25 November 2026 | Baseline CNN, PTQ INT8, dan golden vectors |
-| 2 Desember 2026 | RTL terverifikasi dicoba pada Quartus |
-| 9 Desember 2026 | Implementasi dan pengujian pada FPGA |
-
-Tanggal tersebut merupakan target pengembangan proyek.
-
-## 8. Struktur Repository
-
-```text
+~~~text
 cnn-fpga-klasifikasi-rupiah/
-│
-├── dataset/
-│   ├── metadata_template.csv
-│   └── README.md
-│
-├── algoritma/
-│   ├── python/
-│   ├── C/
-│   └── matlab/
-│
-├── verilog/
-│   └── fpga/
-│       ├── rtl/
-│       ├── testbench/
-│       ├── weights/
-│       ├── quartus/
-│       └── platform_designer/
-│
-├── docs/
-│   ├── arsitektur.md
-│   ├── metodologi.md
-│   └── register_map.md
-│
-├── output/
-│   ├── laporan/
-│   └── publikasi/
-│
-├── progress/
-│   └── PROGRESS.md
-│
-└── README.md
-```
++-- dataset/                    # Metadata dan dokumentasi dataset
++-- algoritma/                  # Implementasi Python, C, dan MATLAB
++-- verilog/fpga/
+|   +-- rtl/                    # Modul CNN INT8 & wrapper Avalon-MM (cnn_avalon_ip.v)
+|   +-- testbench/              # Testbench unit, E2E 14 gambar, dan Avalon-MM IP
+|   +-- weights/                # Parameter bobot, bias, multiplier & shift (.mif)
+|   +-- quartus/                # Proyek uji ROM pada DE10-Standard
+|   +-- quartus_cnn/            # Proyek synthesis, timing closure 100 MHz & seed sweep
+|   +-- quartus_soc/            # Proyek SoC Nios-V/m + CNN Accelerator + firmware C
+|   +-- platform_designer/      # Dokumentasi sistem Qsys / Avalon-MM
++-- docs/                       # arsitektur.md, metodologi.md, register_map.md
++-- output/                     # Laporan dan publikasi
++-- progress/                   # PROGRESS.md
++-- README.md
+~~~
 
-## 9. Reproducibility
+## 8. Batasan Sistem
 
-Setiap eksperimen harus mempertahankan:
-
-- Checkpoint model dan hash.
-- Konfigurasi arsitektur.
-- Versi dataset dan preprocessing.
-- Seed eksperimen.
-- Parameter quantization.
-- Golden vectors.
-- Hasil validasi dan evaluasi.
-- Log simulasi dan hasil sintesis FPGA.
-
-Artefak baseline tidak boleh ditimpa. Setiap eksperimen baru harus menggunakan direktori output dan identitas versi yang berbeda.
-
-## 10. Batasan Sistem
-
-Rupiah-Vision dikembangkan untuk klasifikasi nominal uang kertas berdasarkan citra. Sistem tidak dirancang untuk menentukan keaslian uang, mendeteksi uang palsu, atau menggantikan proses autentikasi resmi.
-
-Hasil evaluasi saat ini bersifat eksploratif karena keterbatasan identitas uang fisik pada pembagian dataset.
-
----
-
-- **Project:** Rupiah-Vision
-- **Research focus:** CNN-based Rupiah Banknote Denomination Classification on FPGA
-**Hardware target:** Terasic DE10-Standard (Cyclone V SoC FPGA)
+Rupiah-Vision dikembangkan untuk klasifikasi nominal uang kertas berdasarkan citra, bukan untuk menentukan keaslian uang atau mendeteksi uang palsu.
