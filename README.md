@@ -27,6 +27,13 @@ Sebelum mencoba menjalankan proyek ini, pastikan perangkat berikut sudah terpasa
 3. **Git for Windows:** Untuk mengunduh (*clone*) repositori ini.
 4. **Python 3 (PyTorch, NumPy):** *(Opsional, hanya jika ingin melatih ulang model atau menghasilkan ulang vektor uji di folder `algoritma/python/`)*.
 
+### C. Rekomendasi Spesifikasi PC & Peringatan Kompilasi
+> **Peringatan untuk Pengguna dengan Spesifikasi PC/CPU Rendah:**
+> Proses kompilasi penuh sistem SoC Nios-V + CNN di Quartus Prime membutuhkan sumber daya komputasi yang cukup tinggi:
+> - **Memori (RAM):** **Minimal 16 GB RAM** sangat disarankan. Pada tahap *Fitter* (*Place & Route*), Quartus membutuhkan *peak virtual memory* hingga **~8 GB** dengan total penggunaan RAM sistem mencapai **~12,4 GB**. Pada PC dengan RAM 8 GB, proses ini berisiko mengalami *hang*, *swapping* berat ke disk, atau gagal kompilasi (*Out of Memory*).
+> - **Prosesor (CPU) & Penyimpanan:** Menggunakan **Intel Core i5-12500H (12-Core / 16-Thread)** dan **SSD NVMe**, kompilasi penuh memakan waktu **~8 menit**. Pada CPU 4-core generasi lama atau penyimpanan HDD, waktu kompilasi dapat memakan waktu **30–60+ menit** dan meningkatkan suhu CPU secara signifikan.
+> - **Tips saat Kompilasi:** Tutup aplikasi berat (seperti *browser* dengan banyak tab) sebelum menjalankan `quartus_sh --flow compile cnn_soc`, pastikan ventilasi/pendingin laptop memadai, atau batasi penggunaan *thread* dengan menambahkan `set_global_assignment -name NUM_PARALLEL_PROCESSORS 4` di `cnn_soc.qsf` jika sistem terasa tidak responsif.
+
 ---
 
 ## 2. Struktur Folder Proyek
@@ -97,7 +104,8 @@ qsys-script --script=build_soc.tcl
    ~~~
 5. Tanamkan file `onchip_memory2_0.hex` hasil kompilasi ke dalam RAM sistem Qsys:
    ~~~bash
-   qsys-script --script=init_ram_hex.tcl
+   copy /Y software\app\build\onchip_memory2_0.hex onchip_memory2_0.hex
+qsys-script --script=init_ram_hex.tcl
    qsys-generate cnn_soc.qsys --synthesis=VERILOG
    ~~~
 
@@ -110,7 +118,7 @@ Jalankan perintah berikut untuk menghasilkan file konfigurasi FPGA (`cnn_soc.sof
 quartus_sh --flow compile cnn_soc
 ~~~
 
-Tunggu proses kompilasi selesai (~15–20 menit) hingga muncul file **`output_files/cnn_soc.sof`**.
+Tunggu proses kompilasi selesai (~8–15 menit pada CPU 12-core, atau 30–60+ menit pada CPU spek rendah) hingga muncul file **`output_files/cnn_soc.sof`**.
 
 ### Tahap 5 — Memprogram Board DE10-Standard & Melihat Hasil
 1. **Hubungkan Perangkat:**
